@@ -1,4 +1,7 @@
-export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const PROD_API = "https://sirkwat-backend.onrender.com";
+export const API =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "production" ? PROD_API : "http://localhost:4000");
 
 export type Project = {
   id: number;
