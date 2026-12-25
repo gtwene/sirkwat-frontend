@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import SiteShell from "@/components/SiteShell";
 import Hero from "@/components/Hero";
 import Services from "@/components/Services";
@@ -89,7 +90,9 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-6 py-28">
         <h2 className="text-center text-4xl font-medium tracking-tighter md:text-5xl">Our Works</h2>
         <p className="mb-16 mt-4 text-center text-lg text-muted">Selected projects across branding, web and marketing</p>
-        <ProjectsGrid limit={4} />
+        <Suspense fallback={<p className="text-center text-muted">Loading projects…</p>}>
+          <ProjectsGrid limit={4} />
+        </Suspense>
         <div className="mt-14 text-center"><LilacButton href="/project">See all projects</LilacButton></div>
       </section>
     </SiteShell>
