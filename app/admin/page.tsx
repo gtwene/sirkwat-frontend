@@ -80,15 +80,25 @@ export default function AdminDashboard() {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
+    const file = fd.get("image") as File | null;
+    if (file && file.size === 0) fd.delete("image");
     fd.set("featured", fd.get("featured") ? "true" : "false");
     setBusy(true);
+    setNote("");
     const r = await fetch(`${API}/api/projects${editing ? `/${editing.id}` : ""}`, {
       method: editing ? "PUT" : "POST",
       headers: headers(),
       body: fd,
     });
     setBusy(false);
-    if (!r.ok) return setNote("Failed to save. Make sure an image is selected.");
+    if (r.status === 401) {
+      localStorage.removeItem("admin_token");
+      return router.replace("/admin/login");
+    }
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      return setNote(err.error || "Failed to save project.");
+    }
     setNote(editing ? "Project updated" : "Project uploaded");
     setEditing(null);
     form.reset();
@@ -97,7 +107,15 @@ export default function AdminDashboard() {
 
   async function remove(id: number) {
     if (!confirm("Delete this project?")) return;
-    await fetch(`${API}/api/projects/${id}`, { method: "DELETE", headers: headers() });
+    setNote("");
+    const r = await fetch(`${API}/api/projects/${id}`, { method: "DELETE", headers: headers() });
+    if (r.status === 401) {
+      localStorage.removeItem("admin_token");
+      return router.replace("/admin/login");
+    }
+    if (!r.ok) return setNote("Failed to delete project.");
+    if (editing?.id === id) setEditing(null);
+    setNote("Project deleted");
     load();
   }
 
@@ -167,6 +185,13 @@ export default function AdminDashboard() {
             </select>
             <textarea name="description" required rows={3} placeholder="Description" defaultValue={editing?.description} className={field} />
             <input name="liveUrl" placeholder="Live URL (optional)" defaultValue={editing?.liveUrl ?? ""} className={field} />
+            {editing && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted">Current image (leave file empty to keep it):</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imgSrc(editing.imageUrl)} alt={editing.title} className="aspect-video w-full rounded-lg object-cover" />
+              </div>
+            )}
             <input name="image" type="file" accept="image/*" required={!editing} className="w-full text-sm" />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={editing?.featured} /> Featured</label>
             <button disabled={busy || categoryOptions.length === 0} className="w-full rounded-lg bg-lilac py-3 font-medium text-black disabled:opacity-50">
@@ -187,9 +212,21 @@ export default function AdminDashboard() {
                 <div className="p-4">
                   <p className="font-medium">{p.title}</p>
                   <p className="text-sm text-muted">{p.category}</p>
-                  <div className="mt-3 flex gap-4 text-sm">
-                    <button onClick={() => { setEditing(p); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="underline">Edit</button>
-                    <button onClick={() => remove(p.id)} className="text-red-500 underline">Delete</button>
+                  <div className="mt-4 flex gap-3 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => { setEditing(p); setNote(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                      className="rounded-lg border border-line px-3 py-1.5 font-medium hover:border-foreground"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => remove(p.id)}
+                      className="rounded-lg border border-red-500/40 px-3 py-1.5 font-medium text-red-500 hover:bg-red-500 hover:text-white"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </div>
               </div>
